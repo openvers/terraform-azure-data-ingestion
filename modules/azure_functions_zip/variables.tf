@@ -8,14 +8,14 @@ variable "resource_group_name" {
   description = "Azure Resource Group Name to Create ADLS Bucket"
 }
 
-variable "function_bucket_name" {
-  type        = string
-  description = "Azure Functions Storage Account Name for Function Zip"
-}
-
 variable "function_container_name" {
   type        = string
-  description = "Azure Functions Storage Account Container for Function Zip"
+  description = "Azure Functions Storage Account Container Name for Function Zip"
+}
+
+variable "function_container_id" {
+  type        = string
+  description = "Azure Functions Storage Account Container ID for Function Zip"
 }
 
 variable "function_bucket_connection" {

@@ -15,12 +15,17 @@ variable "function_name" {
 
 variable "function_bucket_name" {
   type        = string
-  description = "Azure Function Storage Account Bucket Name"
+  description = "Azure Function Storage Account Name"
 }
 
 variable "function_bucket_container_name" {
   type        = string
   description = "Azure Function Storage Account Container Name"
+}
+
+variable "function_bucket_container_id" {
+  type        = string
+  description = "Azure Function Storage Account Container ID"
 }
 
 variable "function_bucket_connection" {
@@ -53,9 +58,9 @@ variable "app_service_plan_id" {
   description = "Azure Service App Plan ID"
 }
 
-variable "key_name" {
+variable "key_vault_key_id" {
   type        = string
-  description = "The name of the Key Vault Key to use for customer-managed encryption."
+  description = "The ID of the Key Vault Key to use for customer-managed encryption."
 }
 
 variable "application_insights_connection_string" {

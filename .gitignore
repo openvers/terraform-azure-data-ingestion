@@ -5,3 +5,8 @@
 .terraform.lock.hcl
 function.zip
 __pycache__
+
+.tmp
+GITHUB_OUTPUT
+tfplan
+test-results.xml

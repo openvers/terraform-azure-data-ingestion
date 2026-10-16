@@ -21,17 +21,29 @@ terraform {
 ##
 ## Install the Python dependency with Pip
 ## ---------------------------------------------------------------------------------------------------------------------
+locals {
+  function_source_dir = abspath(var.dependency_install_path)
+  function_archive    = abspath(var.archive_path)
+}
+
 resource "null_resource" "this" {
   provisioner "local-exec" {
-    command = <<EOF
-    docker run --rm \
-      -v "${var.dependency_install_path}/":/app \
-      mcr.microsoft.com/azure-functions/python:4-python3.10 \
-      bash -c "
-        pip install --upgrade pip &&
-        pip install -r /app/requirements.txt \
-          --target /app/.python_packages/lib/site-packages
-      "
+    interpreter = ["/bin/bash", "-euo", "pipefail", "-c"]
+    environment = {
+      SOURCE_DIR = local.function_source_dir
+    }
+    command = <<-EOF
+      test -f "$SOURCE_DIR/requirements.txt"
+
+      docker run --rm \
+        --mount "type=bind,source=$SOURCE_DIR,target=/app" \
+        mcr.microsoft.com/azure-functions/python:4-python3.10 \
+        bash -euc '
+          mkdir -p /app/.python_packages/lib/site-packages
+          pip install --upgrade pip
+          pip install --upgrade -r /app/requirements.txt \
+            --target /app/.python_packages/lib/site-packages
+        '
     EOF
   }
 }
@@ -56,8 +68,8 @@ data "archive_file" "this" {
   type             = "zip"
   output_file_mode = "0666"
   excludes         = [".venv", "function.zip"]
-  source_dir       = var.dependency_install_path
-  output_path      = var.archive_path
+  source_dir       = local.function_source_dir
+  output_path      = local.function_archive
 }
 
 
@@ -69,19 +81,17 @@ data "archive_file" "this" {
 ## Parameters:
 ## - `type`: Blob storage type.
 ## - `name`: Blob name.
-## - `storage_account_name`: Azure ADLS bucket name.
-## - `storage_container_name`: Azure ADLS container name.
+## - `storage_container_id`: Azure ADLS container ID.
 ## - `source`: File path to function archive source file.
 ## ---------------------------------------------------------------------------------------------------------------------
 resource "azurerm_storage_blob" "this" {
   provider   = azurerm.auth_session
   depends_on = [data.archive_file.this]
 
-  type                   = "Block"
-  name                   = reverse(split("/", var.archive_path))[0]
-  storage_account_name   = var.function_bucket_name
-  storage_container_name = var.function_container_name
-  source                 = var.archive_path
+  type                 = "Block"
+  name                 = reverse(split("/", var.archive_path))[0]
+  storage_container_id = var.function_container_id
+  source               = local.function_archive
 }
 
 

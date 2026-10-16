@@ -1,21 +1,20 @@
 """
 Unit Test: HTTP-triggered Azure Function File Upload
 
-This unit test verifies the functionality of an Azure Function triggered
-by HTTP requests. The function is expected to receive a
-file upload (in the HTTP request body) and a filename (as a query parameter),
-and write the file to an Azure Blob Storage container specified by the
-STORAGE_ACCOUNT_NAME and TARGET_CONTAINER_NAME environment variables.
+This deployment test verifies an HTTP-triggered Azure Function that accepts
+multipart file uploads in the "files" field and writes them to Azure Blob
+Storage. The uploaded filename is supplied by the multipart request.
 
 The test sends a sample JSON payload to the function's HTTP endpoint and then
 checks that the file has been correctly written to the storage container. This ensures the
 function's HTTP integration and Blob Storage write logic are functioning as intended.
 
 Environment Variables Required:
- - STORAGE_ACCOUNT_NAME: Name of the Azure Storage Account.
- - TARGET_CONTAINER_NAME: Name of the container within the storage account where files will be written.
- - STORAGE_ACCOUNT_KEY: Access key for the storage account (for local/env testing).
- - FUNCTION_URL: The HTTP endpoint for the Azure Function.
+ - AZURE_STORAGE_ACCOUNT_NAME: Name of the destination storage account.
+ - AZURE_TARGET_CONTAINER_NAME: Name of the destination Blob container.
+ - AZURE_STORAGE_ACCOUNT_KEY: Access key for the destination storage account.
+ - AZURE_FUNCTION_API_ENDPOINT: Function hostname, without the https:// prefix.
+ - AZURE_FUNCTION_API_X_KEY: Function key sent in the X-functions-key header.
 
 Local Testing Steps:
 ```
@@ -28,11 +27,11 @@ terraform -chdir=./test/data_ingestion apply -auto-approve
 export AZURE_FUNCTION_API_ENDPOINT=$(terraform -chdir=./test/data_ingestion output -raw function_api_endpoint)
 export AZURE_FUNCTION_API_X_KEY=$(terraform -chdir=./test/data_ingestion output -raw function_default_x_key)
 export AZURE_STORAGE_ACCOUNT_NAME=$(terraform -chdir=./test/data_ingestion output -raw bronze_bucket_name)
-export AZURE_TARGET_CONTAINER_NAME=$(terraform -chdir=./test/data_ingestion output -raw bronze_bucket_name)
+export AZURE_TARGET_CONTAINER_NAME=$(terraform -chdir=./test/data_ingestion output -raw bronze_bucket_container_name)
 export AZURE_STORAGE_ACCOUNT_KEY=$(terraform -chdir=./test/data_ingestion output -raw bronze_bucket_key)
 
 cd test/data_ingestion/unit_test
-# Ensure you have installed dependencies: pip install pytest requests azure-storage-blob azure-identity
+# Ensure you have installed dependencies: pip install pytest requests adlfs
 python3 -m pytest -m 'local and env'
 
 cd ../../..
@@ -45,7 +44,6 @@ import io
 import json
 import logging
 import os
-import time
 import uuid
 
 import adlfs
@@ -66,36 +64,55 @@ assert AZURE_FUNCTION_API_ENDPOINT is not None
 assert AZURE_FUNCTION_API_X_KEY is not None
 
 
-@pytest.mark.local
-@pytest.mark.env
-def test_azure_env_http_function_file_upload(payload=None):
-    """
-    Test uploading a file to the Azure Function via HTTP POST and verifying it's written to Blob Storage.
-    Uses storage account key from environment for access.
-
-    Args:
-        payload (dict, optional): The JSON payload to upload. If None, a random payload is generated.
-    """
-    logging.info("Pytest | Test HTTP Function File Upload with Environment Credentials")
-    if payload is None:
-        payload = {"test_value": str(uuid.uuid4())}
-    filename = f"test-env-{str(uuid.uuid4())}.json"
-
-    # Send HTTP POST to Azure Function
-    response = requests.post(
-        url=AZURE_FUNCTION_API_ENDPOINT,
+def _upload_file(endpoint, function_key, filename, payload):
+    return requests.post(
+        url=endpoint,
         headers={
-            "X-functions-key": AZURE_FUNCTION_API_X_KEY,
+            "X-functions-key": function_key,
         },
         files=[("files", (filename, io.BytesIO(json.dumps(payload).encode("utf-8"))))],
     )
 
+
+def _read_blob(fs, sa_container, filename):
+    with fs.open(os.path.join(sa_container, filename), "r") as f:
+        return json.load(f)
+
+
+def _verify_http_function_file_upload(
+    endpoint, function_key, sa_bucket, sa_container, payload, **filesystem_kwargs
+):
+    filename = f"test-env-{str(uuid.uuid4())}.json"
+    response = _upload_file(endpoint, function_key, filename, payload)
+
     assert response.status_code == 200, f"Function HTTP call failed: {response.text}"
 
-    # Verify the file was written to Blob Storage
     fs = adlfs.AzureBlobFileSystem(
-        account_name=AZURE_STORAGE_ACCOUNT_NAME, account_key=AZURE_STORAGE_ACCOUNT_KEY
+        account_name=sa_bucket,
+        **filesystem_kwargs,
     )
-    with fs.open(os.path.join(AZURE_TARGET_CONTAINER_NAME, filename), "r") as f:
-        rs = json.load(f)
-        assert rs["test_value"] == payload["test_value"]
+    stored_payload = _read_blob(fs, sa_container, filename)
+
+    assert stored_payload["test_value"] == payload["test_value"]
+
+
+@pytest.mark.local
+@pytest.mark.env
+def test_azure_env_http_function_file_upload(payload=None):
+    """Verify HTTP file ingestion using environment-provided function and storage keys.
+
+    Args:
+        payload (dict, optional): JSON payload; generated randomly when None.
+    """
+    logging.info("Pytest | Test HTTP Function File Upload with Environment Credentials")
+    if payload is None:
+        payload = {"test_value": str(uuid.uuid4())}
+
+    _verify_http_function_file_upload(
+        endpoint=AZURE_FUNCTION_API_ENDPOINT,
+        function_key=AZURE_FUNCTION_API_X_KEY,
+        sa_bucket=AZURE_STORAGE_ACCOUNT_NAME,
+        sa_container=AZURE_TARGET_CONTAINER_NAME,
+        payload=payload,
+        account_key=AZURE_STORAGE_ACCOUNT_KEY,
+    )

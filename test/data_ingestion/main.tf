@@ -94,7 +94,7 @@ resource "azurerm_resource_group" "this" {
 ## - Additional configuration may be required for Azure Function integration and IAM roles depending on your use case.
 ## ---------------------------------------------------------------------------------------------------------------------
 module "data_lake" {
-  source = "github.com/openvers/terraform-azure-data-lake.git?ref=aa1e56544f975993abdb5739bad538c20a48c2b2"
+  source = "github.com/openvers/terraform-azure-data-lake.git?ref=bc48698f9d6d41e6fc17a807aec5c1315998e32d"
 
   bronze_bucket_name                     = "${local.suffix}-bronze"
   silver_bucket_name                     = "${local.suffix}-silver"
@@ -133,7 +133,7 @@ module "azure_function_application" {
   resource_group_name  = azurerm_resource_group.this.name
   security_group_id    = var.SECURITY_GROUP_ID
   key_vault_id         = module.data_lake.azure_key_vault_id
-  key_name             = module.data_lake.azure_key_vault_key
+  key_vault_key_id     = module.data_lake.azure_key_vault_key_id
 
   function_apps = [
     {

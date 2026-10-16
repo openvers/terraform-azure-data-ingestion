@@ -27,7 +27,7 @@ data "azurerm_resource_group" "this" {
 ## - `security_group_id`: Azure AD Security Group to allow access.
 ## ---------------------------------------------------------------------------------------------------------------------
 module "function_bucket" {
-  source = "github.com/openvers/terraform-azure-data-lake.git//modules/adls_bucket?ref=0bfe41e34f3effcb40d361792b50fa2e77a0d5de"
+  source = "github.com/openvers/terraform-azure-data-lake.git//modules/adls_bucket?ref=bc48698f9d6d41e6fc17a807aec5c1315998e32d"
 
   bucket_name                = var.function_bucket_name
   container_name             = "source"
@@ -35,7 +35,7 @@ module "function_bucket" {
   resource_group_name        = data.azurerm_resource_group.this.name
   security_group_id          = var.security_group_id
   key_vault_id               = var.key_vault_id
-  key_name                   = var.key_name
+  key_vault_key_id           = var.key_vault_key_id
 
   providers = {
     azurerm.auth_session = azurerm.auth_session
@@ -111,6 +111,7 @@ module "azure_functions_python_app" {
   function_name                          = each.value.function_name
   function_bucket_name                   = module.function_bucket.bucket_name
   function_bucket_container_name         = module.function_bucket.bucket_container_name
+  function_bucket_container_id           = module.function_bucket.bucket_container_id
   function_bucket_connection             = module.function_bucket.bucket_connection
   function_bucket_key                    = module.function_bucket.bucket_key
   app_service_plan_id                    = azurerm_service_plan.this.id
@@ -119,7 +120,7 @@ module "azure_functions_python_app" {
   resource_group_name                    = var.resource_group_name
   security_group_id                      = var.security_group_id
   key_vault_id                           = var.key_vault_id
-  key_name                               = var.key_name
+  key_vault_key_id                               = var.key_vault_key_id
   dependency_install_path                = each.value.dependency_install_path
   archive_path                           = each.value.archive_path
   app_settings                           = each.value.app_settings

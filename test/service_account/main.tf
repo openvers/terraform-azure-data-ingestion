@@ -25,16 +25,18 @@ terraform {
 ## Azure Active Directory (AzureAD) provider authenticated with CLI.
 ##---------------------------------------------------------------------------------------------------------------------
 provider "azuread" {
-  alias = "tokengen"
+  alias   = "tokengen"
+  use_cli = false
 }
 
 ##---------------------------------------------------------------------------------------------------------------------
-## AZURRM PROVIDER
+## AZURERM PROVIDER
 ##
 ## Azure Resource Manager (Azurerm) provider authenticated with CLI.
 ##---------------------------------------------------------------------------------------------------------------------
 provider "azurerm" {
-  alias = "tokengen"
+  alias   = "tokengen"
+  use_cli = false
   features {}
 }
 
@@ -100,7 +102,7 @@ data "azurerm_client_config" "current" {
 ## - `security_group_name`: The name of the security group.
 ##---------------------------------------------------------------------------------------------------------------------
 module "azure_service_account" {
-  source     = "github.com/sim-parables/terraform-azure-service-account.git?ref=5dcf3adf26ed12badcfd43f4b2f87e4d402c0c18"
+  source     = "github.com/openvers/terraform-azure-service-account.git?ref=0ce8ac7ab9dead70fe944c0501f3e56bc9b55e70"
   depends_on = [data.azurerm_client_config.current]
 
   application_display_name = var.application_display_name
@@ -116,6 +118,8 @@ module "azure_service_account" {
     "Microsoft.Insights/*",
     "Microsoft.Web/serverfarms/*",
     "Microsoft.KeyVault/vaults/*",
+    "Microsoft.KeyVault/locations/*",
+    "Microsoft.KeyVault/operations/*"
   ]
 
   application_app_roles = local.app_roles
@@ -137,7 +141,7 @@ module "azure_service_account" {
 ## - `display_name`: Identity Federation Credential display name.
 ## - `subject`: OIDC authentication subject.
 ##---------------------------------------------------------------------------------------------------------------------
-module "azure_application_federated_identity_credential" {
+module "azure_application_federated_identity" {
   source     = "github.com/openvers/terraform-azure-service-account.git//modules/identity_federation?ref=5dcf3adf26ed12badcfd43f4b2f87e4d402c0c18"
   depends_on = [module.azure_service_account]
   for_each   = tomap({ for t in local.oidc_subject : "${t.display_name}-${t.subject}" => t })

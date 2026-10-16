@@ -34,8 +34,8 @@ locals {
 module "function_source" {
   source = "../azure_functions_zip"
 
-  function_bucket_name       = var.function_bucket_name
   function_container_name    = var.function_bucket_container_name
+  function_container_id      = var.function_bucket_container_id
   function_bucket_connection = var.function_bucket_connection
   resource_group_name        = data.azurerm_resource_group.this.name
   security_group_id          = var.security_group_id
